@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estacionamento</title><!-- ========== BIBLIOTECAS EXTERNAS ========== -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&amp;display=swap" rel="stylesheet"><!-- ========================================== --> <!-- ================ CSS ==================== --> <!-- ========================================== -->
+  <style>
+    /* Reset básico */
+    body { 
+      box-sizing: border-box; 
+      font-family: 'Outfit', sans-serif; 
+    }
+    
+    /* Fundo gradiente roxo escuro */
+    .bg-main { 
+      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #2e1065 100%); 
+    }
+    
+    /* Efeito vidro (glassmorphism) */
+    .glass { 
+      background: rgba(255,255,255,0.1); 
+      backdrop-filter: blur(10px); 
+      border: 1px solid rgba(255,255,255,0.15); 
+    }
+    
+    /* Estilo dos inputs */
+    .input-style { 
+      background: rgba(255,255,255,0.1); 
+      border: 1px solid rgba(255,255,255,0.2); 
+    }
+    
+    /* Input em foco */
+    .input-style:focus { 
+      border-color: #a78bfa; 
+      outline: none; 
+      box-shadow: 0 0 0 2px rgba(167,139,250,0.3); 
+    }
+    
+    /* Input com erro */
+    .input-style.error { 
+      border-color: #f87171; 
+    }
+    
+    /* Botão principal */
+    .btn { 
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9); 
+      transition: transform 0.2s; 
+    }
+    
+    .btn:hover { 
+      transform: translateY(-2px); 
+    }
+    
+    .btn:disabled { 
+      opacity: 0.5; 
+      transform: none; 
+    }
+    
+    /* Botão de saída */
+    .btn-saida {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      transition: transform 0.2s;
+    }
+    
+    .btn-saida:hover {
+      transform: translateY(-1px);
+    }
+    
+    /* Card de veículo */
+    .veiculo-card {
+      background: rgba(255,255,255,0.05);
+      transition: background 0.2s;
+    }
+    
+    .veiculo-card:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    /* Badge de status */
+    .badge-ativo {
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+    }
+    
+    .badge-finalizado {
+      background: rgba(156, 163, 175, 0.2);
+      color: #9ca3af;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full"><!-- ========================================== --> <!-- ================ HTML =================== --> <!-- ========================================== -->
+  <div class="bg-main h-full w-full overflow-auto p-6">
+   <div class="max-w-lg mx-auto"><!-- Cabeçalho -->
+    <header class="text-center mb-8">
+     <h1 id="titulo" class="text-3xl font-bold text-white mb-1">🚗 Estacionamento</h1>
+     <p class="text-purple-300 text-sm"><span id="contador">0</span> veículos | <span id="ativos">0</span> ativos</p>
+    </header><!-- Formulário de Entrada -->
+    <div class="glass rounded-2xl p-5 mb-6">
+     <h2 class="text-white font-semibold mb-4">📝 Registrar Entrada</h2>
+     <form id="form" class="space-y-4"><!-- Campo Placa -->
+      <div><label class="text-purple-200 text-sm mb-1 block" for="placa">Placa *</label> <input type="text" id="placa" class="input-style w-full px-4 py-3 rounded-xl text-white uppercase" placeholder="ABC-1234 ou ABC1D23" maxlength="8" required>
+       <p id="erro" class="text-red-400 text-xs mt-1 hidden">⚠️ Placa inválida!</p>
+      </div><!-- Campo Modelo -->
+      <div><label class="text-purple-200 text-sm mb-1 block" for="modelo">Modelo / Cor</label> <input type="text" id="modelo" class="input-style w-full px-4 py-3 rounded-xl text-white" placeholder="Ex: Civic Preto">
+      </div><!-- Botão Registrar --> <button type="submit" id="btnAdd" class="btn w-full py-3 rounded-xl text-white font-semibold"> + Registrar Entrada </button>
+     </form>
+    </div><!-- Lista de Veículos -->
+    <div class="glass rounded-2xl p-5">
+     <h2 class="text-white font-semibold mb-4">🚙 Veículos</h2>
+     <div id="lista" class="space-y-3 max-h-72 overflow-y-auto">
+      <p class="text-purple-300 text-center py-4 text-sm">Nenhum veículo registrado</p>
+     </div>
+    </div><!-- Rodapé com créditos -->
+    <footer class="text-center mt-8 pt-4 border-t border-purple-500/20">
+     <p class="text-purple-300 text-sm">💜 Desenvolvido por <span class="text-white font-semibold">Amanda Reis</span></p>
+     <p class="text-purple-400/50 text-xs mt-1">© 2024 - Todos os direitos reservados</p>
+    </footer>
+   </div>
+  </div><!-- ========================================== --> <!-- ============= JAVASCRIPT ================ --> <!-- ========================================== -->
+  <script>
+    // ========== CONFIGURAÇÕES ==========
+    const defaultConfig = { titulo: '🚗 Estacionamento' };
+    
+    // Array que guarda os veículos
+    let veiculos = [];
+    
+    // Regex para validar placas (antiga e Mercosul)
+    const PLACA_REGEX = /^[A-Z]{3}-?\d{4}$|^[A-Z]{3}\d[A-Z]\d{2}$/i;
+
+    // ========== SELEÇÃO DE ELEMENTOS ==========
+    const $ = id => document.getElementById(id);
+    const form = $('form');
+    const placa = $('placa');
+    const modelo = $('modelo');
+    const erro = $('erro');
+    const btnAdd = $('btnAdd');
+    const lista = $('lista');
+    const contador = $('contador');
+    const ativos = $('ativos');
+    const titulo = $('titulo');
+
+    // ========== FUNÇÕES AUXILIARES ==========
+    
+    // Valida se a placa está no formato correto
+    function validarPlaca(p) {
+      return PLACA_REGEX.test(p.replace(/[^A-Z0-9]/gi, ''));
+    }
+    
+    // Formata a placa para padrão visual
+    function formatarPlaca(p) {
+      const limpa = p.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      if (limpa.length === 7 && /^[A-Z]{3}\d{4}$/.test(limpa)) {
+        return limpa.slice(0, 3) + '-' + limpa.slice(3);
+      }
+      return limpa;
+    }
+    
+    // Formata data/hora para exibição
+    function formatarHora(isoString) {
+      if (!isoString) return '-';
+      const data = new Date(isoString);
+      return data.toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+    
+    // Calcula tempo estacionado
+    function calcularTempo(entrada, saida) {
+      const fim = saida ? new Date(saida) : new Date();
+      const inicio = new Date(entrada);
+      const minutos = Math.floor((fim - inicio) / 60000);
+      
+      if (minutos < 60) return minutos + 'min';
+      return Math.floor(minutos / 60) + 'h ' + (minutos % 60) + 'min';
+    }
+
+    // ========== EVENTOS DO FORMULÁRIO ==========
+    
+    // Limpa erro ao digitar
+    placa.oninput = e => {
+      e.target.value = e.target.value.toUpperCase();
+      erro.classList.add('hidden');
+      placa.classList.remove('error');
+    };
+
+    // Envia formulário
+    form.onsubmit = async e => {
+      e.preventDefault();
+      
+      // Valida placa
+      if (!validarPlaca(placa.value)) {
+        erro.textContent = '⚠️ Placa inválida! Use: ABC-1234 ou ABC1D23';
+        erro.classList.remove('hidden');
+        placa.classList.add('error');
+        return;
+      }
+      
+      // Verifica limite
+      if (veiculos.length >= 999) {
+        erro.textContent = '⚠️ Limite de 999 registros atingido!';
+        erro.classList.remove('hidden');
+        return;
+      }
+      
+      // Verifica duplicado (apenas ativos)
+      const placaFormatada = formatarPlaca(placa.value);
+      const jaExiste = veiculos.some(v => v.placa === placaFormatada && !v.saida);
+      if (jaExiste) {
+        erro.textContent = '⚠️ Este veículo já está estacionado!';
+        erro.classList.remove('hidden');
+        return;
+      }
+      
+      // Salva no banco
+      btnAdd.disabled = true;
+      btnAdd.textContent = 'Salvando...';
+      
+      const resultado = await window.dataSdk.create({
+        placa: placaFormatada,
+        modelo: modelo.value.trim(),
+        entrada: new Date().toISOString(),
+        saida: ''
+      });
+      
+      if (resultado.isOk) {
+        form.reset();
+      } else {
+        erro.textContent = '⚠️ Erro ao salvar. Tente novamente.';
+        erro.classList.remove('hidden');
+      }
+      
+      btnAdd.disabled = false;
+      btnAdd.textContent = '+ Registrar Entrada';
+    };
+
+    // ========== FUNÇÕES DE AÇÃO ==========
+    
+    // Registra saída do veículo
+    async function registrarSaida(id) {
+      const veiculo = veiculos.find(v => v.__backendId === id);
+      if (!veiculo) return;
+      
+      // Atualiza com horário de saída
+      veiculo.saida = new Date().toISOString();
+      await window.dataSdk.update(veiculo);
+    }
+    
+    // Remove registro do histórico
+    async function removerRegistro(id) {
+      const veiculo = veiculos.find(v => v.__backendId === id);
+      if (veiculo) {
+        await window.dataSdk.delete(veiculo);
+      }
+    }
+
+    // ========== RENDERIZAÇÃO DA LISTA ==========
+    
+    function renderizarLista() {
+      // Atualiza contadores
+      const veiculosAtivos = veiculos.filter(v => !v.saida);
+      contador.textContent = veiculos.length;
+      ativos.textContent = veiculosAtivos.length;
+      
+      // Lista vazia
+      if (!veiculos.length) {
+        lista.innerHTML = '<p class="text-purple-300 text-center py-4 text-sm">Nenhum veículo registrado</p>';
+        return;
+      }
+      
+      // Ordena: ativos primeiro, depois por entrada mais recente
+      const ordenados = [...veiculos].sort((a, b) => {
+        if (!a.saida && b.saida) return -1;
+        if (a.saida && !b.saida) return 1;
+        return new Date(b.entrada) - new Date(a.entrada);
+      });
+      
+      // Renderiza cards
+      lista.innerHTML = ordenados.map(v => {
+        const ativo = !v.saida;
+        
+        return `
+          <div class="veiculo-card rounded-xl p-4">
+            <!-- Cabeçalho do card -->
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${ativo ? '🚗' : '✅'}</span>
+                <span class="text-white font-bold text-lg">${v.placa}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full ${ativo ? 'badge-ativo' : 'badge-finalizado'}">
+                  ${ativo ? 'Ativo' : 'Finalizado'}
+                </span>
+              </div>
+            </div>
+            
+            <!-- Informações -->
+            <p class="text-purple-300 text-sm mb-1">${v.modelo || 'Modelo não informado'}</p>
+            
+            <div class="text-purple-400 text-xs space-y-1">
+              <p>📥 Entrada: ${formatarHora(v.entrada)}</p>
+              <p>📤 Saída: ${v.saida ? formatarHora(v.saida) : 'Aguardando...'}</p>
+              <p>⏱️ Tempo: ${calcularTempo(v.entrada, v.saida)}</p>
+            </div>
+            
+            <!-- Botões -->
+            <div class="flex gap-2 mt-3">
+              ${ativo ? `
+                <button 
+                  onclick="registrarSaida('${v.__backendId}')" 
+                  class="btn-saida flex-1 px-3 py-2 rounded-lg text-white text-sm font-medium"
+                >
+                  🚪 Registrar Saída
+                </button>
+              ` : `
+                <button 
+                  onclick="removerRegistro('${v.__backendId}')" 
+                  class="flex-1 px-3 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg text-white text-sm"
+                >
+                  🗑️ Remover
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ========== INICIALIZAÇÃO ==========
+    
+    async function inicializar() {
+      // Inicializa SDK de elementos (configurações editáveis)
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: config => {
+            titulo.textContent = config.titulo || defaultConfig.titulo;
+          },
+          mapToCapabilities: () => ({
+            recolorables: [],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: config => new Map([
+            ['titulo', config.titulo || defaultConfig.titulo]
+          ])
+        });
+      }
+      
+      // Inicializa SDK de dados (banco de dados)
+      if (window.dataSdk) {
+        await window.dataSdk.init({
+          onDataChanged: dados => {
+            veiculos = dados;
+            renderizarLista();
+          }
+        });
+      }
+    }
+    
+    // Inicia o sistema
+    inicializar();
+    
+    // Atualiza tempo a cada minuto
+    setInterval(renderizarLista, 60000);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b48e597b4f06497',t:'MTc2NjgzOTMzNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

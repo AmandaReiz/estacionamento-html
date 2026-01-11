@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    /* Onde está seu TS */
+    "rootDir": "./src",
+
+    /* Onde sai o JS */
+    "outDir": "./public",
+
+    /* JavaScript q so o navegador entende */
+    "target": "ES2017",
+    "module": "ES2020",
+
+    /* Segurança */
+    "strict": true,
+    "noImplicitAny": true,
+
+    /* Qualidade */
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    /* Browser */
+    "lib": ["DOM", "ES2017"],
+
+    /* Debug */
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts"]
+}
